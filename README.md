@@ -54,6 +54,22 @@ but with the "conft" extension added. Note: x and y values are put on separate l
 So, for two points you have four lines!
 
 
+# batch mode: imdbatch.py
+Give it folders and/or images, and it runs the right program on each one, several at a time:
+
+    make
+    ./imdbatch.py ~/photos/coast
+
+The conft file decides which program is used:
+- no conft file: imdac3, the detail is the centre of the image
+- one point (2 lines): imdm3
+- two points (4 lines): inset0
+- anything else, including an empty file: skipped, it needs clicking again
+
+Images whose output is already up to date are skipped, so it can be stopped and run again. Use -f to redo them,
+-n to only see what would be done, and -p to force one program. One line per image goes into imdbatch.log
+(tab separated: time, status, program, image, output, note), so "grep FAILED imdbatch.log" finds the problems.
+
 # EXIF Orientation
 Rather than a field, this seems to be an instruction, and operates on the natural orientation of the image.
 It may be imposed by the camera, depending on the type of camera. Especially OpenCV (cv2) imshow
@@ -64,7 +80,6 @@ display which is on the bottom left. Neverthless, the click position goes well i
 
 TODO
 - need to clean up cod
-- produce a text based log file as it will be tedious going through all the _imd.jpg files.
 
 # too tired to write annotations?
 iWell forget the text! In other words, it a picture tells a thousands words, why don't you use

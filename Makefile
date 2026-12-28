@@ -10,6 +10,9 @@ PANGINCS=$(shell pkg-config --cflags pangocairo libexif)
 PANGLIBS=$(shell pkg-config --libs pangocairo) -lm
 PANGLIBS2=${PANGLIBS} -lcairo_jpg -ljpeg
 
+# plain "make" builds everything that works. imdmsq3 is unfinished, so not included.
+all: imdac3 imdm3 inset0
+
 # IMage Detailer Auto Center 3
 # Th isis entirely automatic. No prior information is required.
 imdac3: imdac3.c
@@ -26,7 +29,7 @@ imdmsq3: imdmsq3.c
 inset0: inset0.c
 	${CC} ${CFLAGS} ${PANGINCS} -o $@ $^ ${PANGLIBS2} -lexif
 
-.PHONY: clean
+.PHONY: all clean
 
 clean:
 	rm -f ${EXECUTABLES}

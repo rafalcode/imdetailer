@@ -53,7 +53,7 @@ if not click_list:
     sys.exit(0)
 
 # set output text file
-fout = Path(sys.argv[1]).stem + ".conft"
+fout = Path(sys.argv[1]).with_suffix(".conft") # next to the image, where the other programs look for it
 with open(fout, 'w') as outfile:
     for position in click_list:
         # print(f"%s", position[0])

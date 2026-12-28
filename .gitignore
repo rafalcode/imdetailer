@@ -5,6 +5,9 @@ imdmc3
 imdmsq3
 inset0
 
+# log of the batch runs
+imdbatch.log
+
 # photos and generated output (conft files are not ignored: they're hand-clicked)
 *.jpg
 *.png

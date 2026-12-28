@@ -62,9 +62,10 @@ void convert_date(const char *input_date, char *output_date, char *otime)
     
     // Initialize tm structure to zero
     memset(&tm, 0, sizeof(struct tm));
+    tm.tm_isdst = -1; // let mktime() work out summer time, otherwise the day can come out one too early
     
     // Parse the input date string "YYYY:MM:DD"
-    sscanf(input_date, "%d:%d:%d %s", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, otime);
+    sscanf(input_date, "%d:%d:%d %63s", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, otime);
     
     // Adjust the year and month to fit the tm structure
     tm.tm_year -= 1900; // tm_year is years since 1900
@@ -87,6 +88,7 @@ void convert_date2(const char *input_date, char *output_date, char *otime)
     
     // Initialize tm structure to zero
     memset(&tm, 0, sizeof(struct tm));
+    tm.tm_isdst = -1; // let mktime() work out summer time, otherwise the day can come out one too early
     
     // Parse the input date string "YYYY:MM:DD"
     sscanf(input_date, "%d-%d-%d %s", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, otime);
@@ -255,26 +257,28 @@ int main (int argc, char *argv[])
     printf("- Topo left space into which image will be reduced is %2.2fx%2.2f\n", hpdfw, hpdfh);
 
     //define output name, postfix it with imda.png!
-    char *outname=calloc(THROWAWAYMEMSZ, sizeof(char));
-    char *dot=strchr(argv[1], '.');
+    char *outname=calloc(strlen(argv[1])+16, sizeof(char));
+    char *dot=strrchr(argv[1], '.'); // the last one: names and folders can have dots too.
+    char *slash=strrchr(argv[1], '/');
+    if(!dot || (slash && (dot<slash)))
+        dot=argv[1]+strlen(argv[1]); // no extension
     sprintf(outname, "%.*s_imda.png", (int)(dot-argv[1]), argv[1]);
     //             sprintf(tspec, "%.*s", (int)(tmptr2-tmptr-1), tmptr+1);
 
     // let's look at EXIF DateTime
     ExifData *ed = exif_data_new_from_file(argv[1]);
-    if (!ed) {
-        fprintf(stderr, "Error loading Exif data from file %s\n", argv[1]);
-        return 1;
-    }
+    if (!ed) // not fatal: plenty of images have had their Exif data stripped.
+        printf("No Exif data in file %s\n", argv[1]);
 
-    char *datetime = get_datetime_field(ed);
+    char *datetime = ed ? get_datetime_field(ed) : NULL;
     if (datetime) {
         printf("DateTime: %s\n", datetime);
     } else {
         printf("DateTime field not found.\n");
     }
 
-    exif_data_unref(ed);
+    if(ed)
+        exif_data_unref(ed);
     //
 
     // OK let's take a look at input file
@@ -302,6 +306,10 @@ int main (int argc, char *argv[])
 
     // our surf0, this will be used as a source.
     cairo_surface_t *surf0 = cairo_image_surface_create_from_jpeg(argv[1]);
+    if(cairo_surface_status(surf0) != CAIRO_STATUS_SUCCESS) {
+        fprintf(stderr, "Can't read %s as a JPEG: %s\n", argv[1], cairo_status_to_string(cairo_surface_status(surf0)));
+        exit(EXIT_FAILURE);
+    }
     int w = cairo_image_surface_get_width (surf0);
     int h = cairo_image_surface_get_height (surf0);
     printf("orig input image - w=%i,h=%i\n", w, h); 
@@ -315,11 +323,13 @@ int main (int argc, char *argv[])
     float hsh= h*wrfac; // height shrink. We need not do this for width, because it has to hpdfw, as we've set that way.
     printf("Reduced input image - w=%2.2f,h=%2.2f\n", hpdfw, hsh); 
 
-    char *tstr=calloc(4*THROWAWAYMEMSZ, sizeof(char));
+    char *esc=g_markup_escape_text(argv[1], -1); // an & or < in the filename would break the markup
+    char *tstr=calloc(6*THROWAWAYMEMSZ+strlen(esc), sizeof(char));
     strcat(tstr, "Imdetailing centre point for:\n");
     strcat(tstr, "<span size=\"80%\" rise=\"10pt\"><tt>"); // will work, but line distance is not so congurent
     // strcat(tstr, "<span bgcolor=\"blue\">"); // colours just won't work
-    strcat(tstr, argv[1]);
+    strcat(tstr, esc);
+    g_free(esc);
     strcat(tstr, "</tt></span>\n");
     // strcat(tstr, "\n");
     printf("%s\n", tstr); 
@@ -332,7 +342,10 @@ int main (int argc, char *argv[])
     strcat(tstr, "&#8226; ExifDateTime: ");
     char *odate=calloc(THROWAWAYMEMSZ, sizeof(char));
     char *otime=calloc(THROWAWAYMEMSZ, sizeof(char));
-    convert_date(datetime, odate, otime);
+    if(datetime)
+        convert_date(datetime, odate, otime);
+    else
+        strcpy(odate, "not available");
     strcat(tstr, odate);
     strcat(tstr, " ");
     strcat(tstr, otime);
@@ -409,7 +422,11 @@ int main (int argc, char *argv[])
     cairo_stroke(cr);
 
     cairo_destroy (cr);
-    cairo_surface_write_to_png(surf2, outname);
+    cairo_status_t wst=cairo_surface_write_to_png(surf2, outname);
+    if(wst != CAIRO_STATUS_SUCCESS) {
+        fprintf(stderr, "Can't write %s: %s\n", outname, cairo_status_to_string(wst));
+        exit(EXIT_FAILURE);
+    }
 
     cairo_surface_destroy (surf2);
     cairo_surface_destroy (surf0);

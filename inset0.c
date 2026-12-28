@@ -234,9 +234,9 @@ int main (int argc, char *argv[])
     }
 
     // sort out input jpg and conft from the argument (which is only a rootname).
-    char *ijpg=calloc(THROWAWAYMEMSZ, sizeof(char));
+    char *ijpg=calloc(strlen(argv[1])+16, sizeof(char));
     sprintf(ijpg, "%s.jpg", argv[1]);
-    char *iconft=calloc(THROWAWAYMEMSZ, sizeof(char));
+    char *iconft=calloc(strlen(argv[1])+16, sizeof(char));
     sprintf(iconft, "%s.conft", argv[1]);
     printf("ijpg: %s iconft: %s\n", ijpg, iconft); 
     
@@ -252,9 +252,8 @@ int main (int argc, char *argv[])
     }
 
     //define output name, postfix it with imda.png!
-    char *outname=calloc(THROWAWAYMEMSZ, sizeof(char));
-    char *dot=strchr(argv[1], '.');
-    sprintf(outname, "%.*s_ins0.png", (int)(dot-argv[1]), argv[1]);
+    char *outname=calloc(strlen(argv[1])+16, sizeof(char));
+    sprintf(outname, "%s_ins0.png", argv[1]);
 
     // OK let's take a look at input file
 	struct stat ifsta;
@@ -270,6 +269,10 @@ int main (int argc, char *argv[])
 
     // our surf0, this will be used as a source.
     cairo_surface_t *surf0 = cairo_image_surface_create_from_jpeg(ijpg);
+    if(cairo_surface_status(surf0) != CAIRO_STATUS_SUCCESS) {
+        fprintf(stderr, "Can't read %s as a JPEG: %s\n", ijpg, cairo_status_to_string(cairo_surface_status(surf0)));
+        exit(EXIT_FAILURE);
+    }
     int iw = cairo_image_surface_get_width (surf0); // input jpg width
     int ih = cairo_image_surface_get_height (surf0); // input jpg height
     printf("orig input image w=%i,h=%i\n", iw, ih); 
@@ -380,7 +383,11 @@ int main (int argc, char *argv[])
 
     cairo_destroy (cr);
 
-    cairo_surface_write_to_png(surf2, outname);
+    cairo_status_t wst=cairo_surface_write_to_png(surf2, outname);
+    if(wst != CAIRO_STATUS_SUCCESS) {
+        fprintf(stderr, "Can't write %s: %s\n", outname, cairo_status_to_string(wst));
+        exit(EXIT_FAILURE);
+    }
     cairo_surface_destroy (surf0);
     cairo_surface_destroy (surf2);
     free(ijpg);

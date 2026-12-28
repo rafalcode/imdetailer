@@ -115,6 +115,7 @@ void convert_date(const char *input_date, char *output_date, char *otime)
     
     // Initialize tm structure to zero
     memset(&tm, 0, sizeof(struct tm));
+    tm.tm_isdst = -1; // let mktime() work out summer time, otherwise the day can come out one too early
     
     // Parse the input date string "YYYY:MM:DD"
     sscanf(input_date, "%d:%d:%d %s", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, otime);
@@ -140,6 +141,7 @@ void convert_date2(const char *input_date, char *output_date, char *otime)
     
     // Initialize tm structure to zero
     memset(&tm, 0, sizeof(struct tm));
+    tm.tm_isdst = -1; // let mktime() work out summer time, otherwise the day can come out one too early
     
     // Parse the input date string "YYYY:MM:DD"
     sscanf(input_date, "%d-%d-%d %s", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, otime);
