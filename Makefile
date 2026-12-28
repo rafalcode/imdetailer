@@ -10,8 +10,8 @@ PANGINCS=$(shell pkg-config --cflags pangocairo libexif)
 PANGLIBS=$(shell pkg-config --libs pangocairo) -lm
 PANGLIBS2=${PANGLIBS} -lcairo_jpg -ljpeg
 
-# plain "make" builds everything that works. imdmsq3 is unfinished, so not included.
-all: imdac3 imdm3 inset0
+# plain "make" builds everything.
+all: ${EXECUTABLES}
 
 # IMage Detailer Auto Center 3
 # Th isis entirely automatic. No prior information is required.
@@ -20,6 +20,7 @@ imdac3: imdac3.c
 # the manual version .. cc1.py has to be run first.
 imdm3: imdm3.c
 	${CC} ${CFLAGS} ${PANGINCS} -o $@ $^ ${PANGLIBS2} -lexif
+# like imdm3, but with three square details: the conft file needs three points.
 imdmsq3: imdmsq3.c
 	${CC} ${CFLAGS} ${PANGINCS} -o $@ $^ ${PANGLIBS2} -lexif
 

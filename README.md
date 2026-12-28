@@ -64,6 +64,7 @@ The conft file decides which program is used:
 - no conft file: imdac3, the detail is the centre of the image
 - one point (2 lines): imdm3
 - two points (4 lines): inset0
+- three points (6 lines): imdmsq3, three square details, numbered in the order you clicked them
 - anything else, including an empty file: skipped, it needs clicking again
 
 Images whose output is already up to date are skipped, so it can be stopped and run again. Use -f to redo them,

@@ -1,6 +1,7 @@
-/* imdmsq3: IMage Detailer Manual (Needs conft focus point file - top 2 images like imdm3, but the bottom strip now has three images
- * this may require some hard coding because it best suits 800x600
- * but now on the botom we have 3 sequare detail images, so the conft file neds to have 6 lines */
+/* imdmsq3: IMage Detailer Manual, 3 squares. Needs a conft file with 3 focus points, so 6 lines.
+ * Top is like imdm3: reduced image on the left and text on the right.
+ * The bottom strip has three square details side by side, each numbered and
+ * with the same colour as its box on the reduced image. */
 #include<math.h>
 #include<stdlib.h>
 #include<stdio.h>
@@ -19,12 +20,16 @@
 #define THROWAWAYMEMSZ 64 // how many bytes to use for for strings which are usually going to be short.
 #define WPDF 800
 #define HPDF 600
-#define IRF 0.25 // image reduction section fraction: x fraction of 
+#define IRF 0.5 // the reduced image can take up to this fraction of the width. Bigger than in imdm3, as the squares need less height
 #define LWI 0 //landscape width index (0 or 1)
 #define LHI 1
 #define PWI LHI
 #define PHI LWI
 #define LST 2 // line stroke width
+#define NSQ 3 // number of square details
+#define SQGAP 5 // space around the squares
+#define SQSZ 260 // side of the squares: 3 of them and 4 gaps fill the 800 of WPDF
+#define TAGSZ 18 // size of the little square with the number
 
 // colours for text both, now fg white and text is black noce and simple
 #define BGTB #000000
@@ -118,7 +123,7 @@ void convert_date(const char *input_date, char *output_date, char *otime)
     tm.tm_isdst = -1; // let mktime() work out summer time, otherwise the day can come out one too early
     
     // Parse the input date string "YYYY:MM:DD"
-    sscanf(input_date, "%d:%d:%d %s", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, otime);
+    sscanf(input_date, "%d:%d:%d %63s", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, otime);
     
     // Adjust the year and month to fit the tm structure
     tm.tm_year -= 1900; // tm_year is years since 1900
@@ -293,10 +298,39 @@ void lay00(cairo_t *cr, rpla_t *r, char *tstr)
 	pango_font_description_free(desc);
 }
 
-void prtusage()
+double clampd(double v, double lo, double hi) /* keep v between lo and hi */
 {
-    printf("this is %s, an imagedetailer program, which create an output PNG file with three sections:\n");
-    printf("On top left, a reduced version of the entire image 2) top right, some useful text annotations 3) bottom strip the details surrounding focuspoint defined in conft file\n");
+    if(v>hi)
+        v=hi;
+    return (v<lo) ? lo : v;
+}
+
+/* outline of a rectangle, with its number in the top left corner */
+void numbox(cairo_t *cr, double x, double y, double w, double h, cf_t *c, int num, double tagsz)
+{
+    char t[16];
+    cairo_text_extents_t te;
+
+    cairo_set_source_rgb(cr, c->r, c->g, c->b);
+    cairo_set_line_width(cr, LST);
+    cairo_rectangle(cr, x, y, w, h);
+    cairo_stroke(cr);
+    cairo_rectangle(cr, x, y, tagsz, tagsz);
+    cairo_fill(cr);
+
+    snprintf(t, sizeof(t), "%i", num);
+    cairo_select_font_face(cr, "sans-serif", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+    cairo_set_font_size(cr, tagsz*.8);
+    cairo_text_extents(cr, t, &te);
+    cairo_set_source_rgb(cr, 0, 0, 0);
+    cairo_move_to(cr, x+tagsz/2.-te.width/2.-te.x_bearing, y+tagsz/2.-te.height/2.-te.y_bearing);
+    cairo_show_text(cr, t);
+}
+
+void prtusage(char *progname)
+{
+    printf("this is %s, an imagedetailer program, which create an output PNG file with three sections:\n", progname);
+    printf("On top left, a reduced version of the entire image 2) top right, some useful text annotations 3) bottom strip with three square details, around the three focus points (6 lines) of the conft file\n");
     printf("Please give 1 argument: rootname (no extension  nor postfix) of input JPG and conft file.\n");
     printf("Basically the program will conern it self with adding \".jpg\" and \".conft\" to it and both thosse files need to of course exist\n");
 }
@@ -307,7 +341,7 @@ int main (int argc, char *argv[])
 {
     
     if(argc!=2) {
-        prtusage();
+        prtusage(argv[0]);
         exit(EXIT_FAILURE);
     }
 
@@ -318,14 +352,13 @@ int main (int argc, char *argv[])
     printf("Top-left space into which image will be reduced is %2.2fx%2.2f\n", hpdfw, hpdfh);
 
     //define output name, postfix it with imda.png!
-    char *outname=calloc(THROWAWAYMEMSZ, sizeof(char));
-    char *dot=strchr(argv[1], '.');
-    sprintf(outname, "%.*s_imdm.png", (int)(dot-argv[1]), argv[1]);
+    char *outname=calloc(strlen(argv[1])+16, sizeof(char));
+    sprintf(outname, "%s_imdmsq.png", argv[1]);
 
     // sort out input jpg and conft from the argument (which is only a rootname).
-    char *ijpg=calloc(THROWAWAYMEMSZ, sizeof(char));
+    char *ijpg=calloc(strlen(argv[1])+16, sizeof(char));
     sprintf(ijpg, "%s.jpg", argv[1]);
-    char *iconft=calloc(THROWAWAYMEMSZ, sizeof(char));
+    char *iconft=calloc(strlen(argv[1])+16, sizeof(char));
     sprintf(iconft, "%s.conft", argv[1]);
     printf("ijpg: %s iconft: %s\n", ijpg, iconft); 
 
@@ -333,8 +366,8 @@ int main (int argc, char *argv[])
 #ifdef DBG
     printf("how many text lines? i.e. asz:%i\n", la->asz); 
 #endif
-    if(la->asz!=2) {
-        printf("Sorry but the conft file how many text lines? i.e. asz:%i\n", la->asz); 
+    if(la->asz!=2*NSQ) {
+        printf("Sorry but the conft file has %i lines, it needs %i: x and y of %i points.\n", la->asz, 2*NSQ, NSQ); 
         exit(EXIT_FAILURE);
     }
     // for(i=0;i<la->asz;i++)
@@ -342,19 +375,18 @@ int main (int argc, char *argv[])
 
     // let's look at EXIF DateTime
     ExifData *ed = exif_data_new_from_file(ijpg);
-    if (!ed) {
-        fprintf(stderr, "Error loading Exif data from file %s\n", argv[1]);
-        return 1;
-    }
+    if (!ed) // not fatal: plenty of images have had their Exif data stripped.
+        printf("No Exif data in file %s\n", argv[1]);
 
-    char *datetime = get_datetime_field(ed);
+    char *datetime = ed ? get_datetime_field(ed) : NULL;
     if (datetime) {
         printf("DateTime: %s\n", datetime);
     } else {
         printf("DateTime field not found.\n");
     }
 
-    exif_data_unref(ed);
+    if(ed)
+        exif_data_unref(ed);
 
     // OK let's take a look at input file
 	struct stat ifsta;
@@ -386,24 +418,29 @@ int main (int argc, char *argv[])
 
     // our surf0, this will be used as a source.
     cairo_surface_t *surf0 = cairo_image_surface_create_from_jpeg(ijpg);
+    if(cairo_surface_status(surf0) != CAIRO_STATUS_SUCCESS) {
+        fprintf(stderr, "Can't read %s as a JPEG: %s\n", ijpg, cairo_status_to_string(cairo_surface_status(surf0)));
+        exit(EXIT_FAILURE);
+    }
     int iw = cairo_image_surface_get_width (surf0); // input jpg width
     int ih = cairo_image_surface_get_height (surf0); // input jpg height
     printf("orig input image - w=%i,h=%i\n", iw, ih); 
-    if(ih>iw)
-        printf("Warning: Height of input is bigger than width, perhaps portrait is a better option than landscape.\n");
     // printf("- Can take a clip of %2.2f%% of original width and %2.2f%% of original height\n", 100.*hpdfw/(float)w, 100.*hpdfh/(float)h);
 
-    printf("Amount of times true image width exceeds IRF*pdfwidth:\n"); 
-    float wrfac= hpdfw/(float)iw; // width reduce factor, for landscape, this is the "deciding one".
-    printf("wrfac=%2.2f\n", wrfac);
-    float hsh= ih*wrfac; // height shrink. We need not do this for width, because it has to hpdfw, as we've set that way.
-    printf("Reduced input image - w=%2.2f,h=%2.2f\n", hpdfw, hsh); 
+    // the reduced image has to leave enough height for the squares, that's what decides for portraits.
+    double maxh=HPDF-SQSZ-2*SQGAP;
+    double wrfac=fmin((double)hpdfw/iw, maxh/ih);
+    printf("wrfac=%2.4f\n", wrfac);
+    double rw=iw*wrfac, hsh=ih*wrfac; // reduced width and height
+    printf("Reduced input image - w=%2.2f,h=%2.2f\n", rw, hsh); 
 
-    char *tstr=calloc(4*THROWAWAYMEMSZ, sizeof(char));
-    strcat(tstr, "Imdetailing conft point for:\n");
+    char *esc=g_markup_escape_text(ijpg, -1); // an & or < in the filename would break the markup
+    char *tstr=calloc(6*THROWAWAYMEMSZ+strlen(esc), sizeof(char));
+    strcat(tstr, "Imdetailing 3 conft points for:\n");
     strcat(tstr, "<span size=\"80%\" rise=\"10pt\"><tt>"); // will work, but line distance is not so congurent
     // strcat(tstr, "<span bgcolor=\"blue\">"); // colours just won't work
-    strcat(tstr, ijpg);
+    strcat(tstr, esc);
+    g_free(esc);
     strcat(tstr, "</tt></span>\n");
     // strcat(tstr, "\n");
     printf("%s\n", tstr); 
@@ -416,7 +453,10 @@ int main (int argc, char *argv[])
     strcat(tstr, "&#8226; ExifDateTime: ");
     char *odate=calloc(THROWAWAYMEMSZ, sizeof(char));
     char *otime=calloc(THROWAWAYMEMSZ, sizeof(char));
-    convert_date(datetime, odate, otime);
+    if(datetime)
+        convert_date(datetime, odate, otime);
+    else
+        strcpy(odate, "not available");
     strcat(tstr, odate);
     strcat(tstr, " ");
     strcat(tstr, otime);
@@ -424,8 +464,8 @@ int main (int argc, char *argv[])
     // ok so the text box will go to the left of this.
     rpla_t *r0=calloc(1, sizeof(rpla_t));
     r0->h=hsh;
-    r0->x=hpdfw;
-    r0->w=WPDF-hpdfw;
+    r0->x=rw;
+    r0->w=WPDF-rw;
     r0->lm=r0->rm=10;
 
     cairo_surface_t *surf2 = cairo_image_surface_create(CAIRO_FORMAT_RGB24, owh[LWI], owh[LHI]); // landscape A4 I think
@@ -459,80 +499,37 @@ int main (int argc, char *argv[])
    lay00(cr, r0, tstr);
    cairo_fill(cr);
 
-   // OK the top two subimages are done, now we have the bottom strip to ourselves
-   float mpoi[2];
-   rpla_t *r2=malloc(sizeof(rpla_t)); // clip rectangle
-   float tooleft, tooright, toohigh, tooleft;
+    // the top two subimages are done, now the bottom strip with the squares.
+    cf_t cols[NSQ]={{1, .2, .2}, {1, .85, 0}, {0, .8, 1}}; // red, yellow, light blue
+    double sq=fmin(SQSZ, fmin(iw, ih)); // tiny images can't fill a square
+    double sy=hsh+(HPDF-hsh-sq)/2.;
+    int i;
+    for(i=0;i<NSQ;++i) {
+        double px=atof(la->l[2*i]), py=atof(la->l[2*i+1]);
+        // centre on the point, but nudge back in if that goes over an edge of the original.
+        double clipx=round(clampd(px-sq/2., 0, iw-sq));
+        double clipy=round(clampd(py-sq/2., 0, ih-sq));
+        double sx=round(SQGAP+i*(SQSZ+SQGAP)+(SQSZ-sq)/2.);
+        double syr=round(sy); // whole pixels, so that the detail doesn't get blurred
+        printf("square %i: point=%2.2f,%2.2f clipstart=%2.2f,%2.2f at x=%2.2f y=%2.2f side=%2.2f\n", i+1, px, py, clipx, clipy, sx, syr, sq);
 
-   for(i=0;i<la->asz;i+=2) {
+        cairo_save(cr); // because clips can only be undone with a restore
+        cairo_rectangle(cr, sx, syr, sq, sq);
+        cairo_clip(cr);
+        cairo_set_source_surface(cr, surf0, sx-clipx, syr-clipy); // see Jabberwocky in README
+        cairo_paint(cr);
+        cairo_restore(cr);
 
-    mpoi[0]=atof(la->l[i]);
-    mpoi[1]=atof(la->l[i+1]);
-    printf(".conft-file focus point no %i:%2.2f,%2.2f\n", i, mpoi[0], mpoi[1]);
-    
-    r2=memset(r2, 0, sizeof(rpla_t)); // so everything starts with zero.
-    // but ... take care if point is to too close to sides.
-    // the pint should remain the centre of the strip/focus piece.
-    tooleft= mpoi[0] - WPDF/2.; // minus WPDF/2 pushes to the left, if it goes over, then we know we are "too left"
-    tooright= iw - (mpoi[0] + WPDF/2.); // here we add (push) the right, and test to see if it goes over WPDF.
-    if(tooleft<0) { // too left
-        r2->w=mpoi[0]*2;
-        r2->x=-tooleft;
-#ifdef DBG
-        printf("tooleft is neg: %2.2f\n", tooleft); 
-# endif
-    } else if(tooright<0) { // too left
-        r2->w=WPDF+tooright*2; // tooright is negative anyway.
-        r2->x=-tooright;
-#ifdef DBG
-        printf("tooright is neg: %2.2f\n", tooright); 
-#endif
-    } else {
-        r2->w=WPDF;
-        //  setting r2->x is not nec due to calloc
+        numbox(cr, sx, syr, sq, sq, cols+i, i+1, TAGSZ);
+        numbox(cr, wrfac*clipx, wrfac*clipy, wrfac*sq, wrfac*sq, cols+i, i+1, fmin(TAGSZ, wrfac*sq/2.));
     }
-    // now same for up an down. needs separate if()
-    toohigh= mpoi[1] - (HPDF-hsh)/2.;
-    toolow= ih - (mpoi[1] + (HPDF-hpdfh)/2.);
-    if(toohigh<0) { // too left
-        r2->h=mpoi[1]*2;
-        r2->y=hsh-toohigh;
-#ifdef DBG
-        printf("toohigh is neg: %2.2f\n", toohigh); 
-#endif
-    } else if(toolow<0) { // too left
-        r2->h=(HPDF-hsh)+toolow*2;
-        r2->y=hsh-toolow;
-        printf("toolow is neg: %2.2f\n", toolow); 
-    } else {
-        r2->y=hsh;
-        r2->h=HPDF-hsh;
-    }
-
-    printf("cairo_rect r2 %i: x=%2.2f, y=%2.2f, w=%2.2f, h=%2.2f\n", i, r2->x, r2->y, r2->w, r2->h);
-    cairo_rectangle(cr, r2->x, r2->y, r2->w, r2->h);
-   // cairo_set_source_rgb(cr, 1., 0, .5);
-   // cairo_fill(cr);
-    cairo_clip(cr); // somehow, this means the rectangle is the only writeable part now.
-    float clipx=mpoi[0]-r2->w/2.;
-    float clipy=mpoi[1]-r2->h/2.;
-    printf("clipstart x=%2.2f y=%2.2f\n", clipx, clipy);
-
-    // Note this next one, it's operating under the clip area set before hand AND
-    // there's this unusual negative direction required (mentioned breifly in the docs .. forget where.
-    // In summary, righ now we are at -r2.x and -r2.y and we need to be at (surprise!) -clipx -clipy.
-    cairo_set_source_surface(cr, surf0, r2->x-clipx, r2->y-clipy);
-    cairo_paint (cr);
     cairo_destroy (cr);
 
-    cr = cairo_create(surf2);
-    cairo_rectangle(cr, wrfac*clipx, wrfac*clipy, wrfac*r2->w, wrfac*r2->h);
-    cairo_set_source_rgb(cr, 1, 0, 0); // bright green will show contrast. Nah.. bright red always wins!
-    cairo_set_line_width(cr, LST);
-    cairo_stroke(cr);
-
-    cairo_destroy (cr);
-    cairo_surface_write_to_png(surf2, outname);
+    cairo_status_t wst=cairo_surface_write_to_png(surf2, outname);
+    if(wst != CAIRO_STATUS_SUCCESS) {
+        fprintf(stderr, "Can't write %s: %s\n", outname, cairo_status_to_string(wst));
+        exit(EXIT_FAILURE);
+    }
 
     cairo_surface_destroy (surf2);
     cairo_surface_destroy (surf0);
@@ -546,7 +543,6 @@ int main (int argc, char *argv[])
     free(datetime); // Free the duplicated string
     free(mtime_str);
     free(r0);
-    free(r2);
     free(ijpg);
     free(iconft);
 
