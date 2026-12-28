@@ -46,6 +46,13 @@ wound evolution stories, like ulcer story.
 I'm always had a right giggle at the massive red arrows that wikihow sometimes uses when showing where to click on stuff 
 on a websote or on windows desktop or wahtever. I have an example in wikihow0.png. Actually I'd like to emulate this. It would be really funny.
 
+And now it's here: imdwiki.c. Each point in the conft file gets a giant arrow, output goes to a file ending in _wiki.png:
+
+    ./imdwiki IMG_20230624_141343
+    ./imdbatch.py -p imdwiki ~/photos/coast
+
+The arrows turn around when they're too close to a side. If they're not ridiculous enough, change ARFRAC.
+
 # manual part: imclicker.py
 The manual part is about clicking on an image and having the click positions recorded. Thi sis done
 via python's cv2 module. You need to have this installed on in your virtualenv. It will

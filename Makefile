@@ -1,5 +1,5 @@
 # taking bits out of pacariodems to get the building blocks of the code.
-EXECUTABLES=imdac3 imdm3 imdmsq3 inset0
+EXECUTABLES=imdac3 imdm3 imdmsq3 inset0 imdwiki
 
 CC=gcc
 CFLAGS=-g -Wall
@@ -29,6 +29,10 @@ imdmsq3: imdmsq3.c
 # the centres to make them easier to to pick out.
 inset0: inset0.c
 	${CC} ${CFLAGS} ${PANGINCS} -o $@ $^ ${PANGLIBS2} -lexif
+
+# giant red wikiHow arrows, one for each point in the conft file.
+imdwiki: imdwiki.c
+	${CC} ${CFLAGS} ${PANGINCS} -o $@ $^ ${PANGLIBS2}
 
 .PHONY: all clean
 

@@ -9,8 +9,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent # the programs are expected beside this script
-POSTFIX = {"imdac3": "_imda.png", "imdm3": "_imdm.png", "imdmsq3": "_imdmsq.png", "inset0": "_ins0.png"}
-BYLINES = {2: "imdm3", 4: "inset0", 6: "imdmsq3"} # number of conft lines each program needs
+POSTFIX = {"imdac3": "_imda.png", "imdm3": "_imdm.png", "imdmsq3": "_imdmsq.png", "inset0": "_ins0.png", "imdwiki": "_wiki.png"}
+BYLINES = {2: "imdm3", 4: "inset0", 6: "imdmsq3"} # number of conft lines each program needs. imdwiki takes any number of points, so only with -p
 TIMEOUT = 120 # seconds for one image
 
 def find_images(paths):
@@ -39,7 +39,12 @@ def choose(img, forced):
         points = [float(l) for l in lines]
     except ValueError:
         return None, "conft file has lines that are not numbers"
-    prog = BYLINES.get(len(points))
+    if forced == "imdwiki":
+        if not points or len(points) % 2:
+            return None, f"conft file has {len(points)} lines, needs 2 for each point"
+        prog = forced
+    else:
+        prog = BYLINES.get(len(points))
     if prog is None or (forced and prog != forced):
         need = [str(k) for k, v in BYLINES.items() if forced in (None, v)]
         return None, f"conft file has {len(points)} lines, needs {' or '.join(need)}"
