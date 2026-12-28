@@ -5,9 +5,10 @@ CC=gcc
 CFLAGS=-g -Wall
 DBGCFLAGS=-g -Wall -DDBG
 
-PANGINCS=-I/usr/include/pango-1.0 -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include -I/usr/include/harfbuzz -I/usr/include/freetype2 -I/usr/include/libpng16 -pthread -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/cairo -I/usr/include/pixman-1
-PANGLIBS=-lpangocairo-1.0 -lpango-1.0 -lgobject-2.0 -lglib-2.0 -lharfbuzz -lm -lcairo
-PANGLIBS2=-lpangocairo-1.0 -lpango-1.0 -lgobject-2.0 -lglib-2.0 -lharfbuzz -lm -lcairo -lcairo_jpg -ljpeg
+# pkg-config finds the right paths on any distro (Debian, Arch, ...)
+PANGINCS=$(shell pkg-config --cflags pangocairo libexif)
+PANGLIBS=$(shell pkg-config --libs pangocairo) -lm
+PANGLIBS2=${PANGLIBS} -lcairo_jpg -ljpeg
 
 # IMage Detailer Auto Center 3
 # Th isis entirely automatic. No prior information is required.

@@ -22,6 +22,8 @@ see asp0.c in cwhats. */
 // #define WPDF 800
 // #define HPDF 600
 #define LST 2 // line stroke width
+#define GAP 20 // minimum space between the inset and the box it magnifies: leaves room for the connecting line
+#define MINSHR 50 // when making room, don't shrink the inset below this percentage
 
 #define DBG
 
@@ -138,6 +140,84 @@ void hc2f(cf_t *rgb, char *hstr) /* hex colour string to cf_t. Note: despite nam
     return;
 }
 
+double clampd(double v, double lo, double hi) /* keep v between lo and hi */
+{
+    if(v>hi)
+        v=hi;
+    return (v<lo) ? lo : v;
+}
+
+/* where in the original (iw x ih) the detail of size w x h starts, and the box that it makes on the reduced image */
+void srcbox(rpla_t *b, float *mpoi, double w, double h, int iw, int ih, double wrfac, double *px, double *py)
+{
+    *px=clampd(mpoi[0]-w/2., 0, iw-w);
+    *py=clampd(mpoi[1]-h/2., 0, ih-h);
+    b->x=wrfac*(*px);
+    b->y=wrfac*(*py);
+    b->w=wrfac*w;
+    b->h=wrfac*h;
+}
+
+/* do the two rectangles come closer than gap to each other? */
+int tooclose(rpla_t *a, rpla_t *b, double gap)
+{
+    return (a->x < b->x+b->w+gap) && (b->x < a->x+a->w+gap) && (a->y < b->y+b->h+gap) && (b->y < a->y+a->h+gap);
+}
+
+/* Move the inset r off the box it magnifies, with the smallest move that stays on the cw x ch canvas.
+ * If there's no room at full size, it is cropped bit by bit (the detail remains at full resolution).
+ * Returns 0 if there's no room even so, in which case r is untouched. */
+int moveclear(rpla_t *r, float *mpoi, int iw, int ih, double wrfac, double cw, double ch)
+{
+    int pc, side;
+    double px, py, d, bestd=-1;
+    rpla_t b={0}, t, best=*r;
+
+    srcbox(&b, mpoi, r->w, r->h, iw, ih, wrfac, &px, &py);
+    if(!tooclose(r, &b, GAP))
+        return 1;
+
+    for(pc=100; (pc>=MINSHR) && (bestd<0); pc-=2) {
+        for(side=0; side<4; ++side) { // left, right, above, below
+            t=*r;
+            if(side<2)
+                t.w=r->w*pc/100.;
+            else
+                t.h=r->h*pc/100.;
+            srcbox(&b, mpoi, t.w, t.h, iw, ih, wrfac, &px, &py); // smaller inset, smaller box.
+            switch(side) {
+                case 0: t.x=b.x-GAP-t.w; break;
+                case 1: t.x=b.x+b.w+GAP; break;
+                case 2: t.y=b.y-GAP-t.h; break;
+                case 3: t.y=b.y+b.h+GAP; break;
+            }
+            if((t.x<LST/2.) || (t.y<LST/2.) || (t.x+t.w>cw-LST/2.) || (t.y+t.h>ch-LST/2.))
+                continue;
+            d=fabs(t.x+t.w/2.-r->x-r->w/2.)+fabs(t.y+t.h/2.-r->y-r->h/2.);
+            if((bestd<0) || (d<bestd)) {
+                bestd=d;
+                best=t;
+            }
+        }
+    }
+    *r=best;
+    return bestd>=0;
+}
+
+/* One axis of the connecting line, a and b being start positions, and al and bl lengths.
+ * If separated on this axis, join the facing edges, otherwise go through the middle of the shared stretch. */
+void joinaxis(double a, double al, double b, double bl, double *pa, double *pb)
+{
+    if(a+al<b) {
+        *pa=a+al;
+        *pb=b;
+    } else if(b+bl<a) {
+        *pa=a;
+        *pb=b+bl;
+    } else
+        *pa=*pb=(fmax(a, b)+fmin(a+al, b+bl))/2.;
+}
+
 void prtusage(char *progname)
 {
     printf("this is %s, an imagedetailer program, it insets the detail within a reduced version of the image.\n", progname);
@@ -243,10 +323,17 @@ int main (int argc, char *argv[])
     // now new one, so that scale is forgotten, he expects ...
     cr = cairo_create(surf2);
     rpla_t *r2=calloc(1, sizeof(rpla_t)); // so everything starts with zero.
-    r2->x=wrfac*mpof[0]-WFOC/2.;
-    r2->w=WFOC;
-    r2->y=wrfac*mpof[1]-HFOC/2.;
-    r2->h=HFOC;
+    // the inset must fit on the canvas (narrow for portraits) and can't be bigger than the original either.
+    // half a line width is left on each side so that the border stays visible.
+    double cw=cairo_image_surface_get_width(surf2), ch=cairo_image_surface_get_height(surf2);
+    r2->w=fmin(WFOC, fmin(cw-LST, iw));
+    r2->h=fmin(HFOC, fmin(ch-LST, ih));
+    // centre on the requested point, but nudge back inside if it goes over an edge.
+    r2->x=clampd(wrfac*mpof[0]-r2->w/2., LST/2., cw-r2->w-LST/2.);
+    r2->y=clampd(wrfac*mpof[1]-r2->h/2., LST/2., ch-r2->h-LST/2.);
+    int clear=moveclear(r2, mpoi, iw, ih, wrfac, cw, ch);
+    if(!clear)
+        printf("Warning: no room to keep the inset off the area it magnifies, they will overlap.\n");
     printf("cairo_rect r2: x=%2.2f, y=%2.2f, w=%2.2f, h=%2.2f\n", r2->x, r2->y, r2->w, r2->h);
 
     cairo_rectangle(cr, r2->x, r2->y, r2->w, r2->h);
@@ -258,8 +345,10 @@ int main (int argc, char *argv[])
     cairo_clip(cr); // somehow, this means the rectangle is the only writeable part now.
     // OK only that clip is writeable
 
-    float paintx=mpoi[0]-WFOC/2.;
-    float painty=mpoi[1]-HFOC/2.;
+    // same nudging for the detail, so we never read from outside the original.
+    double paintx, painty;
+    rpla_t bx={0}; // the box around the detail, on the reduced image
+    srcbox(&bx, mpoi, r2->w, r2->h, iw, ih, wrfac, &paintx, &painty);
     printf("paintstart x=%2.2f y=%2.2f\n", paintx, painty);
     cairo_set_source_surface(cr, surf0, r2->x-paintx, r2->y-painty);
     cairo_paint (cr);
@@ -267,7 +356,7 @@ int main (int argc, char *argv[])
     
     // once again show the rectangle where poi is,
     cr = cairo_create(surf2);
-    cairo_rectangle(cr, wrfac*paintx, wrfac*painty, wrfac*WFOC, wrfac*HFOC);
+    cairo_rectangle(cr, bx.x, bx.y, bx.w, bx.h);
     cairo_set_source_rgb(cr, 1, 0, 0); // bright red!
     cairo_set_line_width(cr, LST);
     cairo_stroke_preserve(cr);
@@ -275,12 +364,18 @@ int main (int argc, char *argv[])
     cairo_rectangle(cr, r2->x, r2->y, r2->w, r2->h);
     // cairo_set_source_rgb(cr, 1, 0, 0); // bright red!
     cairo_set_line_width(cr, LST);
-    cairo_stroke_preserve(cr);
-
-    // connect the two rects? 
-    cairo_move_to(cr, r2->x + r2->w, r2->y + r2->h);
-    cairo_line_to(cr, wrfac*paintx, wrfac*painty);
     cairo_stroke(cr);
+
+    // connect the two rects by their nearest points, so the line doesn't cross either of them.
+    if(clear) {
+        double x0, y0, x1, y1;
+        joinaxis(r2->x, r2->w, bx.x, bx.w, &x0, &x1);
+        joinaxis(r2->y, r2->h, bx.y, bx.h, &y0, &y1);
+        printf("connecting line: %2.2f,%2.2f to %2.2f,%2.2f\n", x0, y0, x1, y1);
+        cairo_move_to(cr, x0, y0);
+        cairo_line_to(cr, x1, y1);
+        cairo_stroke(cr);
+    }
 
 
     cairo_destroy (cr);

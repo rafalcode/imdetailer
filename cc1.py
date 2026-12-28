@@ -39,6 +39,11 @@ while True:
     if k == 27: break        
 cv2.destroyAllWindows()
 
+# no clicks? Then leave any existing conft file alone, instead of emptying it.
+if not click_list:
+    print("No clicks recorded, conft file not written.")
+    sys.exit(0)
+
 # set output text file
 fout = Path(sys.argv[1]).stem + ".conft"
 with open(fout, 'w') as outfile:

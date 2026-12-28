@@ -1,0 +1,12 @@
+# binaries
+imdac3
+imdm3
+imdmc3
+imdmsq3
+inset0
+
+# photos and generated output (conft files are not ignored: they're hand-clicked)
+*.jpg
+*.png
+# used by the README
+!wikihow0.png
