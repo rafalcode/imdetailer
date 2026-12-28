@@ -18,7 +18,7 @@
 #define THROWAWAYMEMSZ 64 // how many bytes to use for for strings which are usually going to be short.
 #define WPDF 800
 #define HPDF 600
-#define IRF 0.5 // image reduction section fraction: x fraction of 
+#define IRF 0.25 // image reduction section fraction: x fraction of 
 #define LWI 0 //landscape width index (0 or 1)
 #define LHI 1
 #define PWI LHI
@@ -290,27 +290,34 @@ void lay00(cairo_t *cr, rpla_t *r, char *tstr)
 	pango_font_description_free(desc);
 }
 
+void prtusage()
+{
+    printf("this is %s, an imagedetailer program, which create an output PNG file with three sections:\n");
+    printf("On top left, a reduced version of the entire image 2) top right, some useful text annotations 3) bottom strip the details surrounding focuspoint defined in conft file\n");
+    printf("Please give 1 argument: rootname (no extension  nor postfix) of input JPG and conft file.\n");
+    printf("Basically the program will conern it self with adding \".jpg\" and \".conft\" to it and both thosse files need to of course exist\n");
+}
+
+
+
 int main (int argc, char *argv[])
 {
     
     if(argc!=2) {
-        printf("Please give 1 argument: rootname (no extension  nor postfix) of input JPG and conft file.\n");
-        printf("Basically the program will conern it self with adding \".jpg\" and \".conft\" to it and both thosse files need to of course exist\n");
+        prtusage();
         exit(EXIT_FAILURE);
     }
-    int i;
 
     float owh[2]={WPDF, HPDF}; // owh is for landscape width height. i.e. owh[0] is width,
     // so, when you see owh[0] being used for height, you should conclude that portrait is being used.
     float hpdfw=WPDF*IRF; // half PDF width
     float hpdfh=HPDF*IRF;
-    printf("- Topo left space into which image will be reduced is %2.2fx%2.2f\n", hpdfw, hpdfh);
+    printf("Top-left space into which image will be reduced is %2.2fx%2.2f\n", hpdfw, hpdfh);
 
     //define output name, postfix it with imda.png!
     char *outname=calloc(THROWAWAYMEMSZ, sizeof(char));
     char *dot=strchr(argv[1], '.');
     sprintf(outname, "%.*s_imdm.png", (int)(dot-argv[1]), argv[1]);
-    //             sprintf(tspec, "%.*s", (int)(tmptr2-tmptr-1), tmptr+1);
 
     // sort out input jpg and conft from the argument (which is only a rootname).
     char *ijpg=calloc(THROWAWAYMEMSZ, sizeof(char));
@@ -320,7 +327,13 @@ int main (int argc, char *argv[])
     printf("ijpg: %s iconft: %s\n", ijpg, iconft); 
 
     larr_t *la=slurplines(iconft);
+#ifdef DBG
     printf("how many text lines? i.e. asz:%i\n", la->asz); 
+#endif
+    if(la->asz!=2) {
+        printf("Sorry but the conft file how many text lines? i.e. asz:%i\n", la->asz); 
+        exit(EXIT_FAILURE);
+    }
     // for(i=0;i<la->asz;i++)
     //     printf("%2.2f\n", atof(la->l[i]));
 

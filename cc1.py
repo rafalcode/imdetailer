@@ -1,7 +1,8 @@
 # help:
 # alt+ mouse left lick to pan
 # normal mouse left lick to record focus point.
-# ESC to leave this script
+# ESC to leave this script, note that q will not do. In this sense it behaves like alsamixer
+
 
 import sys, cv2, numpy as np
 from pathlib import Path
@@ -26,7 +27,7 @@ positions, click_list = [], []
 def callback(event, x, y, flags, param):
     if event == 1: click_list.append((x,y))
 
-cv2.namedWindow('img')
+cv2.namedWindow('img', cv2.WINDOW_NORMAL) # WINDOW_AUTO is the default, but NROMAL is best for my purposes.
 cv2.setMouseCallback('img', callback)
 
 # Mainloop - show the image and collect the data

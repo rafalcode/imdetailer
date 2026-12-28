@@ -16,8 +16,8 @@ see asp0.c in cwhats. */
 // for an efficiently sized 
 #define WPDF 842.
 #define HPDF 595.
-#define WFOC 200 // focus window width
-#define HFOC 200 //height
+#define WFOC 550 // focus window width
+#define HFOC 300 //height
 #define THROWAWAYMEMSZ 64 // how many bytes to use for for strings which are usually going to be short.
 // #define WPDF 800
 // #define HPDF 600

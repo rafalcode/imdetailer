@@ -1,4 +1,5 @@
 /* imdac3: IMage Detailer Auto (Centre - 3 subimages, Top left. top right, bottom strip
+ * NOTE: the detail here is the centre of the image. So no prior infomratiuon is requried.
  * An extra or two is included */
 #include<math.h>
 #include<stdlib.h>
@@ -54,14 +55,6 @@ typedef struct /* rpla_t: rectanglemetn placement type xy and top left pos, w an
     float w,h;
     float lm, rm; // left marg and right margin
 } rpla_t;
-
-typedef struct /* larr_t line array struct */
-{
-    char **l;
-    size_t *lz;
-    int lbf;
-    int asz;
-} larr_t;
 
 void convert_date(const char *input_date, char *output_date, char *otime)
 {

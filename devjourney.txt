@@ -1,0 +1,2 @@
+
+I applied imdac3.c to a folders of images 

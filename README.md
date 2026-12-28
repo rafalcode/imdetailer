@@ -11,7 +11,9 @@ becomes quickly becomes time consuming to an exasperating level.
 
 Enter imdetailer, takes on this task on a batch level, so that many hundreds and thousands of images can be detailed
 in one go. Quality if compromised without a doubt, but sometimes it may be at an acceptable.
-Also there is a manual element that can be introduced, by recording a text file specifying the point of interest or the centre of the detail.
+
+NOTE: Thi sis sitll semi-manual. No doubt COmputer vision may be used, but for now the coordinates of the detail must be recorded onto a text file. This can be done wiht the 
+imclicker.py utility, which records a "conft" file with the coordinates of your clicks.
 
 # Motivation
 Digital photos are everywhere now, people take very very many of them.
@@ -22,7 +24,8 @@ So this repo is an effort to make the most of past digital photos.
 aka. cairo_clip() followed by set_source, a negative positioning is noninuitively required. You can spend many hours working out why it doesn't work!
 
 # use cases
-Photographs of coastlines from aeroplanes. It's very hard to identify where you are
+Photographs of coastlines from aeroplanes (which you could possibly call
+"windowseatshots"). It's very hard to identify where you are
 from the general picture. If you are able to focus on a detail, the issue
 is not solved, butg it can often be easier.
 
@@ -36,6 +39,12 @@ the idea being that the imda_ versions will use file name
 exif date and 
 
 But on which detail should be 
+
+wound evolution stories, like ulcer story.
+
+# wikihow
+I'm always had a right giggle at the massive red arrows that wikihow sometimes uses when showing where to click on stuff 
+on a websote or on windows desktop or wahtever. I have an example in wikihow0.png. Actually I'd like to emulate this. It would be really funny.
 
 # manual part: imclicker.py
 The manual part is about clicking on an image and having the click positions recorded. Thi sis done
